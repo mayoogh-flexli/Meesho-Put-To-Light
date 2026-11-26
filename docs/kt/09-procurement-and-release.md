@@ -73,4 +73,4 @@ How many rev A boards were fabricated and assembled: **[Not recorded]**. Quotes 
 - On the Mac: `gh auth switch` to `mayoogh-flexli` first.
 - The KiCad working folders are not git checkouts by choice (no `.git` in Dropbox/iCloud). Workflow used so far: clone to a temp dir, copy `PTL-RAIL/` in (skip `.bak-*`, lock files, `.kicad_prl`), commit, push. Don't overwrite local files while KiCad lock files exist.
 - Commit messages: no `Co-Authored-By: Claude` trailer (project rule).
-- Cloud Claude sessions could read the repo but got 403 on push in Oct–Nov (the Claude GitHub app wasn't installed on `mayoogh-flexli`).
+- Cloud Claude sessions got 403 on push in Oct–early Nov. On 26 Nov a cloud session pushed branch `claude/project-thread-b0zbkz` successfully, so that path now works.
