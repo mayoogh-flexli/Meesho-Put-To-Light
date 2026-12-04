@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PTL-RAIL Test Station</title>
+<!-- Template. build_web.py inlines esptool-js and the self-test firmware into dist/ptl-rail-test-station.html. -->
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1c1f24; --muted:#6a717c; --line:#e1e4e8; --soft:#f0f2f5;
+  --acc:#2457d6; --acc-ink:#fff;
+  --pass:#1f8a4c; --pass-bg:#e5f5ec; --fail:#c62f2f; --fail-bg:#fbe7e7;
+  --warn:#a86500; --warn-bg:#fdf1dc; --run:#2457d6; --run-bg:#e6edfc; --skip:#6a717c; --skip-bg:#eef0f3;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121417; --card:#1b1e22; --ink:#e8eaed; --muted:#9aa1ab; --line:#2c3036; --soft:#23272c;
+  --acc:#5b8cff; --acc-ink:#0b0d10;
+  --pass:#4cc583; --pass-bg:#17301f; --fail:#ff6b6b; --fail-bg:#3a1c1c;
+  --warn:#f0a83a; --warn-bg:#36290f; --run:#7ea2ff; --run-bg:#1b2742; --skip:#9aa1ab; --skip-bg:#25292e;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{font-weight:700;font-size:16px;letter-spacing:.2px}
+.brand span{font-weight:500;color:var(--muted)}
+.chip{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--skip-bg);color:var(--skip)}
+.chip.on{background:var(--pass-bg);color:var(--pass)} .chip.busy{background:var(--run-bg);color:var(--run)} .chip.err{background:var(--fail-bg);color:var(--fail)}
+#boardinfo{font:12px var(--mono);color:var(--muted);margin-left:auto}
+main{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:16px;padding:16px 20px;max-width:1400px;margin:0 auto}
+@media (max-width:900px){main{grid-template-columns:1fr;padding:12px 16px}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
+.cardhead h2{margin:0}
+label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}
+label.f input{display:block;width:100%;margin-top:3px}
+input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+button{font:inherit;font-weight:600;border-radius:7px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:7px 13px;cursor:pointer}
+button:hover:not(:disabled){filter:brightness(.96)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+button.ghost{background:none;border-color:transparent;color:var(--muted);padding:4px 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted)} .small{font-size:12px}
+.progress{height:6px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:10px}
+.progress>div{height:100%;width:0;background:var(--acc);transition:width .2s}
+#tests{list-style:none;margin:0;padding:0}
+#tests li{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:8px 4px;border-top:1px solid var(--line)}
+#tests li:first-child{border-top:0}
+#tests li.cur{background:var(--run-bg);border-radius:6px}
+.tid{font:600 12px var(--mono);color:var(--muted);text-align:right}
+.tname{min-width:0}
+.tname .n{display:block} .tname .note{display:block;font:11px var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.op{font-size:11px;color:var(--muted);margin-left:6px}
+.badge{font:700 11px var(--mono);padding:2px 7px;border-radius:5px;min-width:44px;text-align:center;background:var(--skip-bg);color:var(--skip)}
+.b-PASS{background:var(--pass-bg);color:var(--pass)} .b-FAIL{background:var(--fail-bg);color:var(--fail)}
+.b-WARN{background:var(--warn-bg);color:var(--warn)} .b-RUN{background:var(--run-bg);color:var(--run)}
+#tests button{padding:3px 9px;font-size:12px}
+/* prompt */
+#prompt{min-height:150px;display:flex;flex-direction:column;justify-content:center;border-width:2px}
+#prompt.ask{border-color:var(--acc)}
+#prompt .q{font-size:20px;font-weight:600;margin:6px 0 14px}
+#prompt .ctx{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+#prompt .btns{display:flex;gap:10px;flex-wrap:wrap}
+#prompt .btns button{font-size:16px;padding:10px 20px}
+.bpass{background:var(--pass);border-color:var(--pass);color:#fff} .bfail{background:var(--fail);border-color:var(--fail);color:#fff}
+kbd{font:11px var(--mono);border:1px solid currentColor;border-radius:3px;padding:0 4px;opacity:.7;margin-left:6px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--run);border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#prompt input[type=number]{font-size:18px;width:160px}
+.countdown{font:600 28px var(--mono);color:var(--run)}
+/* summary */
+#summary{text-align:center;padding:18px}
+#summary .big{font-size:34px;font-weight:800;letter-spacing:1px}
+#summary.PASS{background:var(--pass-bg);border-color:var(--pass)} #summary.PASS .big{color:var(--pass)}
+#summary.FAIL{background:var(--fail-bg);border-color:var(--fail)} #summary.FAIL .big{color:var(--fail)}
+#summary.WARN{background:var(--warn-bg);border-color:var(--warn)} #summary.WARN .big{color:var(--warn)}
+/* live */
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:end;height:150px;margin-top:6px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.bar .fill{width:100%;max-width:56px;background:var(--acc);border-radius:5px 5px 0 0;transition:height .3s;min-height:2px}
+.bar.ok .fill{background:var(--pass)}
+.bar .v{font:600 13px var(--mono)} .bar .l{font-size:12px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+.mx td{text-align:center;font:600 12px var(--mono);min-width:44px}
+.mx th{text-align:center}
+.tablewrap{overflow-x:auto}
+#log{font:12px/1.45 var(--mono);background:var(--soft);border-radius:6px;padding:10px;height:260px;overflow:auto;margin:0;white-space:pre-wrap;word-break:break-word}
+#log .tx{color:var(--acc)} #log .fl{color:var(--muted)} #log .er{color:var(--fail)} #log .raw{color:var(--muted)}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:10px 12px;font-size:13px}
+/* PCB blueprint */
+.pcbwrap{max-width:1400px;margin:16px auto 0;padding:0 20px}
+@media (max-width:900px){.pcbwrap{padding:0 16px}}
+.pcbcard{padding:12px 14px;background:#0b2545;border-color:#163a66;color:#cfe0f7}
+.pcbcard h2{color:#8fb3e0}
+.pcbscroll{overflow-x:auto;border-radius:6px}
+svg.pcb{display:block;width:100%;min-width:880px;height:auto;
+  --ir:#ff3df0; --hl:#ffd166; --ok:#4cd68a; --bad:#ff6b6b}
+svg.pcb .bp-bg{fill:#0b2545}
+svg.pcb .grid1{fill:none;stroke:#ffffff;stroke-opacity:.035;stroke-width:.08}
+svg.pcb .grid10{fill:none;stroke:#ffffff;stroke-opacity:.09;stroke-width:.12}
+svg.pcb .board{fill:#ffffff;fill-opacity:.035}
+svg.pcb .edge{fill:none;stroke:#e6f0ff;stroke-width:.35}
+svg.pcb .slot{fill:#0b2545;stroke:#e6f0ff;stroke-width:.25}
+svg.pcb .fp .body{fill:none;stroke:#7fa8dc;stroke-width:.16;transition:fill .25s,stroke .25s}
+svg.pcb .fp.passive .body{stroke-opacity:.55}
+svg.pcb .fp.bot .body{stroke-dasharray:.6 .4}
+svg.pcb .fp .pad{fill:#7fa8dc;fill-opacity:.18;stroke:#7fa8dc;stroke-width:.08}
+svg.pcb .fp.hole .ring{fill:none;stroke:#5d86bb;stroke-width:.15}
+svg.pcb .fp.hole .drill{fill:#0b2545;stroke:#5d86bb;stroke-width:.12}
+svg.pcb .lbl{fill:#a9c6ec;font-family:ui-monospace,Menlo,Consolas,monospace;text-anchor:middle;font-weight:600}
+svg.pcb .note{fill:#6f93c4;font:1.8px ui-monospace,Menlo,Consolas,monospace}
+svg.pcb .fp.scope .body{stroke:var(--hl);stroke-width:.3;fill:var(--hl);fill-opacity:.10}
+svg.pcb .fp.scope .lbl{fill:var(--hl)}
+svg.pcb .fp.focus .body{stroke:var(--hl);stroke-width:.5;fill:var(--hl);fill-opacity:.28;animation:pcbpulse 1s ease-in-out infinite}
+svg.pcb .fp.focus .lbl{fill:#fff}
+svg.pcb .fp.pass .body{stroke:var(--ok);stroke-width:.3;fill:var(--ok);fill-opacity:.16;animation:none}
+svg.pcb .fp.fail .body{stroke:var(--bad);stroke-width:.4;fill:var(--bad);fill-opacity:.28;animation:none}
+svg.pcb .fp.pass .lbl{fill:var(--ok)} svg.pcb .fp.fail .lbl{fill:var(--bad)}
+svg.pcb .fp.ir-on .body{fill:var(--ir);fill-opacity:.55;stroke:var(--ir);stroke-width:.4}
+svg.pcb .beam{fill:url(#irbeam);animation:pcbflick .7s steps(2) infinite}
+svg.pcb .halo{fill:var(--ir);filter:url(#glow);opacity:.9;animation:pcbflick .7s steps(2) infinite}
+svg.pcb .rgbdot{filter:url(#glow)}
+svg.pcb .wire{stroke:var(--hl);stroke-width:.45;stroke-dasharray:1 .6;fill:none;animation:pcbdash 1.2s linear infinite}
+svg.pcb .wire.flow{stroke:var(--ok)}
+svg.pcb .anno{fill:#fff;font:600 2.2px ui-monospace,Menlo,Consolas,monospace;text-anchor:middle}
+svg.pcb .anno-bg{fill:#0b2545;stroke:var(--hl);stroke-width:.15}
+svg.pcb .tsopbar{fill:var(--ok)}
+@keyframes pcbpulse{50%{fill-opacity:.05;stroke-opacity:.5}}
+@keyframes pcbflick{50%{opacity:.55}}
+@keyframes pcbdash{to{stroke-dashoffset:-3.2}}
+@media (prefers-reduced-motion:reduce){svg.pcb *{animation:none!important}}
+.pcbcap{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px}
+.pcbcap #pcbCap{flex:1;min-width:240px;color:#e6f0ff}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#8fb3e0}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;border:1.5px solid}
+.demo{background:var(--warn-bg);color:var(--warn);font-weight:700;padding:3px 10px;border-radius:99px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">PTL-RAIL <span>Test Station</span></div>
+  <div id="conn" class="chip">Not connected</div>
+  <span id="demoTag" class="demo" hidden>DEMO (simulated board)</span>
+  <div id="boardinfo"></div>
+</header>
+
+<div class="pcbwrap" id="pcbWrapOuter" hidden>
+  <section class="card pcbcard">
+    <div class="cardhead"><h2>Board under test</h2>
+      <div class="row" style="gap:12px">
+        <span class="lg"><i style="border-color:#ffd166;background:rgba(255,209,102,.15)"></i>in this test</span>
+        <span class="lg"><i style="border-color:#ffd166;background:rgba(255,209,102,.45)"></i>now</span>
+        <span class="lg"><i style="border-color:#ff3df0;background:#ff3df0"></i>IR on (shown magenta)</span>
+        <span class="lg"><i style="border-color:#4cd68a;background:rgba(76,214,138,.2)"></i>pass</span>
+        <span class="lg"><i style="border-color:#ff6b6b;background:rgba(255,107,107,.3)"></i>fail</span>
+      </div>
+    </div>
+    <div class="pcbscroll" id="pcbBox"></div>
+    <div class="pcbcap"><span id="pcbCap">Connect a board to start.</span></div>
+  </section>
+</div>
+<main>
+<section class="col">
+  <div class="card">
+    <h2>1 · Board</h2>
+    <div id="noSerial" class="warnbox" hidden>This browser has no Web Serial. Use Chrome or Edge on a desktop. The page must be opened as a local file, from localhost, or over HTTPS.</div>
+    <div class="row" style="gap:12px">
+      <label class="f" style="flex:1">Operator<input type="text" id="operator" autocomplete="off"></label>
+      <label class="f" style="flex:1">Board label<input type="text" id="label" placeholder="e.g. R-017" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <button id="btnFlash" class="primary">Connect &amp; flash</button>
+      <button id="btnConnect">Connect only</button>
+      <button id="btnNext" class="ghost" disabled>Disconnect</button>
+    </div>
+    <div class="row small" style="margin-top:8px">
+      <label><input type="checkbox" id="useCustom"> Flash a different app .bin at 0x10000</label>
+      <input type="file" id="fwFile" accept=".bin" hidden>
+    </div>
+    <div class="progress" id="flashProg" hidden><div></div></div>
+    <div id="flashMsg" class="muted small" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="cardhead">
+      <h2>2 · Tests</h2>
+      <div class="row"><button id="btnFinish" disabled title="Summary of the tests run so far, saved to the log">Finish</button><button id="btnRunAll" class="primary" disabled>Run all</button></div>
+    </div>
+    <ol id="tests"><li class="muted" style="display:block">Connect a board to load the test list.</li></ol>
+  </div>
+</section>
+
+<section class="col">
+  <div class="card" id="prompt">
+    <div class="ctx" id="pctx">Waiting</div>
+    <div class="q" id="pq">Plug a PTL-RAIL into USB (J1) and press <b>Connect &amp; flash</b>.</div>
+    <div id="pbody"></div>
+  </div>
+
+  <div class="card" id="summary" hidden></div>
+
+  <div class="card" id="live" hidden>
+    <div class="cardhead"><h2 id="liveTitle">Live</h2><span class="muted small" id="liveTag"></span></div>
+    <div id="liveBody"></div>
+  </div>
+
+  <div class="card">
+    <div class="cardhead"><h2>Log</h2><button class="ghost" id="btnClearLog">Clear</button></div>
+    <pre id="log"></pre>
+  </div>
+
+  <div class="card">
+    <div class="cardhead">
+      <h2>Boards tested (this browser)</h2>
+      <div class="row"><button id="btnCsv">Download CSV</button><button class="ghost" id="btnClearHist">Clear</button></div>
+    </div>
+    <div class="tablewrap"><table id="hist"></table></div>
+  </div>
+</section>
+</main>
+
+<script>
+/*@@ESPTOOL@@*/
+</script>
+<script>
+/*@@FIRMWARE@@*/
+/*@@PCB@@*/
+</script>
+<script>
+"use strict";
+/* ============================================================ state */
+const $ = id => document.getElementById(id);
+const USB_FILTERS = [{usbVendorId:0x303a},{usbVendorId:0x10c4},{usbVendorId:0x1a86},{usbVendorId:0x0403}];
+const DEMO = new URLSearchParams(location.search).has("demo");
+const S = {
+  io: null,          // {write(line), close()}
+  port: null, reader: null, writer: null,
+  hello: null, tests: [], res: {}, notes: {},
+  cur: null, mode: null,             // mode: 'all' | 'one' | null
+  ask: null, waitTimer: null,
+  rx: null,
+};
+
+/* ============================================================ helpers */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function log(text, cls){
+  const el = $("log"); const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
+  const span = document.createElement("span"); if (cls) span.className = cls;
+  span.textContent = text + "\n"; el.appendChild(span);
+  while (el.childNodes.length > 3000) el.removeChild(el.firstChild);
+  if (atEnd) el.scrollTop = el.scrollHeight;
+}
+function setConn(text, cls){ const c = $("conn"); c.textContent = text; c.className = "chip " + (cls || ""); }
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ============================================================ serial */
+async function openApp(port){
+  const info = port.getInfo ? port.getInfo() : {};
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      await port.open({baudRate:115200, bufferSize:65536});
+      break;
+    } catch (e) {
+      if (String(e).includes("already open")) break;
+      // Native USB re-enumerates after a reset: look for the same device again.
+      await sleep(500);
+      const ports = await navigator.serial.getPorts();
+      const again = ports.find(p => { const i = p.getInfo(); return i.usbVendorId === info.usbVendorId && i.usbProductId === info.usbProductId; });
+      if (again) port = again;
+      if (attempt === 11) throw e;
+    }
+  }
+  // Release DTR/RTS so the chip runs (on USB-Serial/JTAG, RTS high holds EN low).
+  try { await port.setSignals({dataTerminalReady:false, requestToSend:false}); } catch {}
+  S.port = port;
+  S.writer = port.writable.getWriter();
+  S.reader = port.readable.getReader();
+  S.io = {
+    write: line => S.writer.write(new TextEncoder().encode(line + "\n")),
+    close: async () => {
+      try { await S.reader.cancel(); } catch {}
+      try { S.reader.releaseLock(); } catch {}
+      try { S.writer.releaseLock(); } catch {}
+      try { await port.close(); } catch {}
+    }
+  };
+  readLoop(S.reader);
+  setConn("Connected", "on");
+  $("btnNext").disabled = false;
+  await handshake();
+}
+
+async function readLoop(reader){
+  const dec = new TextDecoder(); let buf = "";
+  try {
+    for (;;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) { onLine(buf.slice(0, i).replace(/\r$/, "")); buf = buf.slice(i + 1); }
+    }
+  } catch (e) { log("serial: " + e.message, "er"); }
+  if (S.io) lost();
+}
+
+function lost(){
+  setConn("Disconnected", "err");
+  S.io = null; S.hello = null;
+  setButtons();
+  showIdle("Board disconnected", "Reconnect the board, then press Connect only (or Connect & flash).");
+}
+
+function send(line){
+  if (!S.io) return;
+  log("» " + line, "tx");
+  S.io.write(line);
+}
+
+async function handshake(){
+  S.hello = null;
+  for (let i = 0; i < 10 && !S.hello; i++) { send("@json"); await sleep(800); }
+  if (!S.hello) {
+    showIdle("No answer from the board", "The board is not running the PTL-RAIL self-test firmware, or it is still booting. Use Connect & flash.");
+    setConn("No self-test firmware", "err");
+  }
+}
+
+/* ============================================================ flashing */
+function b64bin(b64){ return atob(b64); }   // esptool-js takes binary strings
+
+async function readFileBin(file){
+  const buf = new Uint8Array(await file.arrayBuffer()); let s = "";
+  for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return s;
+}
+
+async function flashAndConnect(){
+  if (DEMO) { await demoConnect(true); return; }
+  if (typeof FIRMWARE === "undefined" || !window.esptool) { alert("This is the template page. Build dist/ptl-rail-test-station.html with build_web.py."); return; }
+  let port;
+  try { port = await navigator.serial.requestPort({filters:USB_FILTERS}); } catch { return; }
+  await disconnect();
+  $("summary").hidden = true;
+  const prog = $("flashProg"), bar = prog.firstElementChild;
+  prog.hidden = false; bar.style.width = "0%";
+  const msg = t => { $("flashMsg").textContent = t; log(t, "fl"); };
+  setConn("Flashing", "busy");
+  showBusy("Flashing", "Writing the self-test firmware. Do not unplug the board.");
+  setButtons(true);
+  let transport;
+  try {
+    const parts = FIRMWARE.parts.map(p => ({address:p.address, data:b64bin(p.b64), name:p.name}));
+    if ($("useCustom").checked) {
+      const f = $("fwFile").files[0];
+      if (!f) throw new Error("Choose the .bin file first");
+      const app = parts.find(p => p.address === 0x10000);
+      app.data = await readFileBin(f); app.name = f.name;
+    }
+    const {ESPLoader, Transport} = window.esptool;
+    transport = new Transport(port, false);
+    const term = { clean(){}, writeLine: d => log(d, "fl"), write: d => log(d, "fl") };
+    const loader = new ESPLoader({transport, baudrate:921600, romBaudrate:115200, terminal:term});
+    msg("Connecting to the ROM bootloader...");
+    const chip = await loader.main();
+    msg("Chip: " + chip);
+    if (!/ESP32-S3/i.test(chip)) throw new Error("Expected an ESP32-S3, found " + chip);
+    const total = parts.reduce((a, p) => a + p.data.length, 0);
+    const done = parts.map(() => 0);
+    await loader.writeFlash({
+      fileArray: parts.map(p => ({data:p.data, address:p.address})),
+      flashSize:"keep", flashMode:"keep", flashFreq:"keep", eraseAll:false, compress:true,
+      reportProgress: (i, w, t) => { done[i] = w / t * parts[i].data.length; bar.style.width = (done.reduce((a, b) => a + b, 0) / total * 100).toFixed(1) + "%"; },
+    });
+    bar.style.width = "100%";
+    msg("Flashed " + FIRMWARE.version + ". Resetting...");
+    await loader.after("hard_reset");
+    await transport.disconnect();
+  } catch (e) {
+    msg("Flash failed: " + e.message);
+    setConn("Flash failed", "err");
+    showIdle("Flash failed", e.message + ". If it keeps failing, hold SW2 (BOOT), tap SW1 (EN), release SW2 and try again.");
+    try { await transport.disconnect(); } catch {}
+    setButtons();
+    return;
+  }
+  await sleep(1500);
+  try { await openApp(port); } catch (e) { msg("Could not reopen the port: " + e.message + ". Press Connect only."); lost(); }
+  setButtons();
+}
+
+async function connectOnly(){
+  if (DEMO) { await demoConnect(false); return; }
+  let port;
+  try { port = await navigator.serial.requestPort({filters:USB_FILTERS}); } catch { return; }
+  await disconnect();
+  try { await openApp(port); } catch (e) { log("open: " + e.message, "er"); setConn("Port busy", "err"); showIdle("Could not open the port", e.message + ". Close any other serial monitor (VS Code, Arduino) first."); }
+  setButtons();
+}
+
+async function disconnect(){
+  if (S.io) { const io = S.io; S.io = null; await io.close(); }
+  S.hello = null; S.cur = null; S.mode = null;
+  setConn("Not connected");
+  $("boardinfo").textContent = "";
+  setButtons();
+}
+
+/* ============================================================ protocol */
+function onLine(l){
+  if (l.startsWith("{")) { try { onEvent(JSON.parse(l)); return; } catch {} }
+  if (l.trim()) log(l, "raw");
+}
+
+function onEvent(ev){
+  try { pcbEvent(ev); } catch (e) { console.error(e); }
+  switch (ev.t) {
+  case "hello":
+    S.hello = ev; S.tests = ev.tests;
+    for (const t of ev.tests) if (!(t.id in S.res)) { S.res[t.id] = ""; S.notes[t.id] = ""; }
+    $("boardinfo").textContent = `${ev.board} · ${ev.fw} · MAC ${ev.mac}`;
+    setConn("Ready", "on");
+    renderTests(); setButtons();
+    if (!S.mode) showIdle("Ready", "Press Run all, or run one test from the list.");
+    break;
+  case "start":
+    S.cur = ev.id; S.res[ev.id] = "RUN"; S.notes[ev.id] = "";
+    log(`── test ${ev.id}: ${testName(ev.id)}`, "tx");
+    clearLive();
+    renderTests(); showBusy(`Test ${ev.id}`, testName(ev.id));
+    break;
+  case "log":
+    log(ev.m);
+    break;
+  case "ask":  showAsk(ev); break;
+  case "wait": showWait(ev); break;
+  case "rx":   showRx(ev); break;
+  case "matrix": showMatrix(ev); break;
+  case "result":
+    S.res[ev.id] = ev.res; S.notes[ev.id] = ev.note || "";
+    log(`── test ${ev.id} -> ${ev.res} ${ev.note || ""}`, ev.res === "FAIL" ? "er" : "tx");
+    S.cur = null; renderTests();
+    if (S.mode === "one") { S.mode = null; setButtons(); showIdle(`Test ${ev.id}: ${ev.res}`, ev.note || "Run another test, or press Finish to save the board."); }
+    break;
+  case "summary":
+    S.mode = null; S.cur = null; setButtons(); renderTests();
+    showSummary(ev); saveHistory(ev);
+    showIdle("Done", "Unplug the board, plug in the next one and press Connect & flash.");
+    break;
+  case "reset":
+    for (const t of S.tests) { S.res[t.id] = ""; S.notes[t.id] = ""; }
+    renderTests(); break;
+  case "err": log(ev.m, "er"); break;
+  }
+}
+const testName = id => (S.tests.find(t => t.id === id) || {}).name || "";
+
+/* ============================================================ UI: tests */
+function renderTests(){
+  const ol = $("tests"); ol.innerHTML = "";
+  for (const t of S.tests) {
+    const r = S.res[t.id] || "";
+    const li = document.createElement("li");
+    if (S.cur === t.id) li.className = "cur";
+    li.innerHTML = `<span class="tid">${esc(t.id)}</span>
+      <span class="tname"><span class="n">${esc(t.name)}${t.op ? '<span class="op" title="needs the operator">● operator</span>' : ""}</span>
+      <span class="note">${esc(S.notes[t.id] || "")}</span></span>
+      <span class="badge b-${r}">${r || "—"}</span>
+      <button data-id="${esc(t.id)}">Run</button>`;
+    ol.appendChild(li);
+  }
+  ol.querySelectorAll("button").forEach(b => b.onclick = () => runOne(b.dataset.id));
+  setButtons();
+}
+
+function setButtons(flashing){
+  const ready = !!(S.io && S.hello) && !flashing;
+  const busy = !!S.mode;
+  $("btnRunAll").disabled = !ready || busy;
+  $("btnFinish").disabled = !ready || busy;
+  document.querySelectorAll("#tests button").forEach(b => b.disabled = !ready || busy);
+  $("btnFlash").disabled = !!flashing || busy;
+  $("btnConnect").disabled = !!flashing || busy;
+  $("btnNext").disabled = !S.io || !!flashing;
+}
+
+function runAll(){ $("summary").hidden = true; clearLive(); S.mode = "all"; setButtons(); send("@reset"); send("a"); }
+function runOne(id){ S.mode = "one"; setButtons(); send(id); }
+function finish(){ S.mode = "all"; setButtons(); send("s"); }
+
+/* ============================================================ UI: prompt */
+function setPrompt(ctx, q, bodyHtml, cls){
+  clearInterval(S.waitTimer);
+  $("prompt").className = "card " + (cls || "");
+  $("pctx").textContent = ctx; $("pq").innerHTML = q; $("pbody").innerHTML = bodyHtml || "";
+}
+function showIdle(ctx, text){ S.ask = null; setPrompt(ctx, esc(text)); }
+function showBusy(ctx, text){ S.ask = null; setPrompt(ctx, `<span class="spin"></span>${esc(text)}`); }
+
+function answer(v){ if (!S.ask) return; try { pcbAnswer(S.ask, v); } catch (e) { console.error(e); } S.ask = null; send(v); showBusy(S.cur ? `Test ${S.cur}` : "Working", S.cur ? testName(S.cur) : ""); }
+
+function showAsk(ev){
+  S.ask = ev;
+  log("? " + ev.q, "tx");
+  const ctx = S.cur ? `Test ${S.cur} · ${testName(S.cur)}` : "Question";
+  if (ev.k === "yn") {
+    setPrompt(ctx, esc(ev.q), `<div class="btns">
+      <button class="bpass" data-a="y">Yes / pass<kbd>Y</kbd></button>
+      <button class="bfail" data-a="n">No / fail<kbd>N</kbd></button>
+      ${ev.r ? '<button data-a="r">Repeat<kbd>R</kbd></button>' : ""}
+      <button data-a="s">Skip<kbd>S</kbd></button></div>`, "ask");
+  } else if (ev.k === "enter") {
+    setPrompt(ctx, esc(ev.q), `<div class="btns">
+      <button class="primary" data-a="go">Continue<kbd>Enter</kbd></button>
+      <button data-a="s">Skip test<kbd>S</kbd></button></div>`, "ask");
+  } else if (ev.k === "num") {
+    setPrompt(ctx, esc(ev.q), `<div class="btns">
+      <input type="number" step="any" id="numIn" inputmode="decimal">
+      <button class="primary" id="numOk">Enter<kbd>Enter</kbd></button>
+      <button data-a="s">Skip</button></div>`, "ask");
+    const inp = $("numIn"); inp.focus();
+    const ok = () => { if (inp.value.trim() !== "") answer(inp.value.trim()); };
+    $("numOk").onclick = ok;
+    inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); ok(); } };
+  }
+  $("pbody").querySelectorAll("button[data-a]").forEach(b => b.onclick = () => answer(b.dataset.a));
+}
+
+function showWait(ev){
+  S.ask = {k:"wait"};
+  log("? " + ev.q, "tx");
+  let left = ev.s || 15;
+  const ctx = S.cur ? `Test ${S.cur} · ${testName(S.cur)}` : "Action";
+  setPrompt(ctx, esc(ev.q), `<div class="row"><span class="countdown" id="cd">${left}s</span>
+     <button data-a="s">Skip<kbd>S</kbd></button></div>`, "ask");
+  $("pbody").querySelector("button").onclick = () => answer("s");
+  S.waitTimer = setInterval(() => { left--; const cd = $("cd"); if (cd) cd.textContent = Math.max(left, 0) + "s"; if (left <= 0) clearInterval(S.waitTimer); }, 1000);
+}
+
+document.addEventListener("keydown", e => {
+  if (!S.ask || e.target.tagName === "INPUT") return;
+  const k = e.key.toLowerCase();
+  if (S.ask.k === "yn" && (k === "y" || k === "n" || k === "s" || (k === "r" && S.ask.r))) answer(k);
+  else if (S.ask.k === "enter" && (k === "enter" || k === "s")) { e.preventDefault(); answer(k === "s" ? "s" : "go"); }
+  else if (S.ask.k === "wait" && k === "s") answer("s");
+});
+
+/* ============================================================ UI: live panels */
+function clearLive(){ $("live").hidden = true; $("liveBody").innerHTML = ""; S.rx = null; }
+
+function showRx(ev){
+  const live = $("live"); live.hidden = false;
+  $("liveTitle").textContent = "TSOP pulses · U6–U10";
+  $("liveTag").textContent = ev.tag === "quiet" ? "quiet window, 2 s (should be ~0)" : `remote sweep, ${ev.tag.trim()} (pass ≥ 10 each)`;
+  if (!S.rx) {
+    $("liveBody").innerHTML = `<div class="bars">${[0,1,2,3,4].map(i => `<div class="bar" id="bar${i}"><span class="v">0</span><div class="fill"></div><span class="l">U${6+i}</span></div>`).join("")}</div>`;
+    S.rx = true;
+  }
+  const max = Math.max(20, ...ev.c);
+  ev.c.forEach((v, i) => {
+    const b = $("bar" + i);
+    b.querySelector(".v").textContent = v;
+    b.querySelector(".fill").style.height = (v / max * 110) + "px";
+    b.classList.toggle("ok", ev.tag !== "quiet" && v >= 10);
+  });
+}
+
+function showMatrix(ev){
+  $("live").hidden = false; S.rx = null;
+  $("liveTitle").textContent = "Beam matrix · hit %";
+  $("liveTag").textContent = "row = node firing, column = TSOP on board B";
+  const cell = (v, diag, dark) => {
+    const good = diag ? v >= 90 : dark ? v <= 2 : true;
+    const a = Math.min(v, 100) / 100;
+    const bg = diag || dark ? (good ? "var(--pass-bg)" : "var(--fail-bg)") : `rgba(91,140,255,${(a * 0.6).toFixed(2)})`;
+    return `<td style="background:${bg}">${v}</td>`;
+  };
+  let h = `<div class="tablewrap"><table class="mx"><tr><th></th>${[6,7,8,9,10].map(u => `<th>B-U${u}</th>`).join("")}</tr>`;
+  ev.rows.forEach((r, row) => {
+    h += `<tr><th>${row ? "node " + row : "dark"}</th>${r.map((v, i) => cell(v, row && i === row - 1, row === 0)).join("")}</tr>`;
+  });
+  $("liveBody").innerHTML = h + "</table></div>";
+}
+
+function showSummary(ev){
+  const s = $("summary"); s.hidden = false; s.className = "card " + ev.board;
+  const fails = S.tests.filter(t => S.res[t.id] === "FAIL").map(t => `${t.id} ${t.name}`);
+  const warns = S.tests.filter(t => S.res[t.id] === "WARN").map(t => `${t.id} ${t.name}`);
+  s.innerHTML = `<div class="big">${ev.board === "WARN" ? "PASS · WARNINGS" : ev.board}</div>
+    <div class="muted small" style="margin-top:4px">${esc(S.hello ? S.hello.mac : "")} · ${esc($("label").value || "no label")}</div>
+    ${fails.length ? `<div style="margin-top:8px">Failed: ${esc(fails.join(", "))}</div>` : ""}
+    ${warns.length ? `<div style="margin-top:4px">Warnings: ${esc(warns.join(", "))}</div>` : ""}`;
+}
+
+/* ============================================================ history / CSV */
+function saveHistory(ev){
+  const h = lsGet("ptlrail.history", []);
+  h.unshift({
+    ts: new Date().toISOString(), operator: $("operator").value, label: $("label").value,
+    mac: S.hello ? S.hello.mac : "", fw: S.hello ? S.hello.fw : "", board: ev.board,
+    res: {...S.res}, notes: {...S.notes}, tests: S.tests.map(t => ({id:t.id, name:t.name})),
+  });
+  lsSet("ptlrail.history", h.slice(0, 2000));
+  renderHistory();
+}
+function renderHistory(){
+  const h = lsGet("ptlrail.history", []);
+  const ids = h.length ? h[0].tests.map(t => t.id) : [];
+  let html = `<tr><th>Time</th><th>Label</th><th>MAC</th><th>Result</th>${ids.map(i => `<th title="${esc((h[0].tests.find(t => t.id === i) || {}).name)}">${i}</th>`).join("")}</tr>`;
+  for (const e of h.slice(0, 50)) {
+    html += `<tr><td>${esc(e.ts.slice(5, 16).replace("T", " "))}</td><td>${esc(e.label)}</td><td>${esc(e.mac)}</td><td><span class="badge b-${e.board === "WARN" ? "WARN" : e.board}">${e.board}</span></td>${ids.map(i => `<td><span class="badge b-${e.res[i] || ""}">${e.res[i] || "—"}</span></td>`).join("")}</tr>`;
+  }
+  $("hist").innerHTML = h.length ? html : `<tr><td class="muted">No boards yet.</td></tr>`;
+}
+function downloadCsv(){
+  const h = lsGet("ptlrail.history", []);
+  if (!h.length) return;
+  const ids = h[0].tests.map(t => t.id);
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["timestamp","operator","label","mac","fw","board", ...ids.map(i => "t" + i), ...ids.map(i => "note" + i)].join(",")];
+  for (const e of h.slice().reverse()) rows.push([e.ts, e.operator, e.label, e.mac, e.fw, e.board, ...ids.map(i => e.res[i] || ""), ...ids.map(i => e.notes[i] || "")].map(q).join(","));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], {type:"text/csv"}));
+  a.download = `ptl-rail-selftest-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ============================================================ PCB blueprint view */
+/* Parts each test touches. Generated drawing comes from PTL-RAIL.kicad_pcb (see pcb_svg.py). */
+const TEST_PARTS = {
+  "1":  ["U3"],
+  "2":  ["U1","U2","L1","D1","D2","TP15","TP16","TP17","TP18","TP19","J5","J6"],
+  "3":  ["U3","TP5","TP6","TP7","TP8","TP9","TP10","TP11","TP12","TP13","TP14","SW4","D4"],
+  "4":  ["Q1","Q2","Q3","Q4","Q5","R9","R10","R12","R13","R15","R16","R18","R19","R21","R22"],
+  "5":  ["D4","D5","D6"],
+  "6":  ["SW4","SW2","SW1"],
+  "7":  ["U5","SW3","R7","R8","CR1","C21","J5","J6"],
+  "8":  ["D7","D8","D9","D10","D11","Q1","Q2","Q3","Q4","Q5","R11","R14","R17","R20","R23"],
+  "9":  ["U6","U7","U8","U9","U10","J3","J4","R24","R25","R26","R27","R28","R29","R30","R31","R32","R33","C22","C23","C24","C25","C26"],
+  "10": ["D7","D8","D9","D10","D11","J4"],
+};
+const IR_LEDS = ["D7","D8","D9","D10","D11"], TSOPS = ["U6","U7","U8","U9","U10"], RGB = ["D4","D5","D6"];
+const P = { svg:null, timers:[], partsInTest:{} };
+const NS = "http://www.w3.org/2000/svg";
+const hasPCB = () => typeof PCB !== "undefined" && P.svg;
+const fpEl = ref => P.svg && P.svg.querySelector(`g.fp[data-ref="${ref}"]`);
+const part = ref => PCB.parts[ref];
+function svgEl(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || $("pcb-over")).appendChild(e); return e; }
+function refsIn(text){ if (typeof PCB === "undefined") return []; return [...new Set((String(text).match(/\b(?:TP|SW|CR|[DUJQRCL])\d+\b/g) || []).filter(r => PCB.parts[r]))]; }
+
+function pcbInit(){
+  if (typeof PCB === "undefined") return;
+  $("pcbBox").innerHTML = PCB.svg;
+  P.svg = $("pcbBox").querySelector("svg");
+  $("pcbWrapOuter").hidden = false;
+}
+function pcbClass(refs, cls, on){ for (const r of refs) { const e = fpEl(r); if (e) e.classList.toggle(cls, on); } }
+function pcbClearAll(){
+  if (!hasPCB()) return;
+  P.svg.querySelectorAll("g.fp").forEach(g => g.classList.remove("scope","focus","pass","fail","ir-on"));
+  pcbOverlayClear(true); P.partsInTest = {};
+}
+function pcbOverlayClear(full){
+  P.timers.forEach(clearTimeout); P.timers = [];
+  if (P.svg) {
+    $("pcb-under").innerHTML = "";
+    [...$("pcb-over").children].forEach(e => { if (full || !e.classList.contains("keep")) e.remove(); });
+  }
+  pcbClass(IR_LEDS, "ir-on", false);
+}
+function pcbCaption(t){ $("pcbCap").innerHTML = t; }
+function pcbFocus(refs){ if (!hasPCB()) return; P.svg.querySelectorAll("g.fp.focus").forEach(g => g.classList.remove("focus")); pcbClass(refs, "focus", true); }
+
+function irOn(ref){
+  const b = part(ref).bb, cx = (b[0] + b[2]) / 2, top = PCB.board[1];
+  svgEl("path", {d:`M${cx-1.6} ${top} L${cx-9} ${top-12.5} L${cx+9} ${top-12.5} L${cx+1.6} ${top} Z`, class:"beam", "data-ir":ref}, $("pcb-under"));
+  svgEl("circle", {cx, cy:top + 1.5, r:2.6, class:"halo", "data-ir":ref});
+  fpEl(ref).classList.add("ir-on");
+}
+function irOff(ref){
+  P.svg.querySelectorAll(ref ? `[data-ir="${ref}"]` : "[data-ir]").forEach(e => e.remove());
+  pcbClass(ref ? [ref] : IR_LEDS, "ir-on", false);
+}
+function rgbSet(i, color){
+  P.svg.querySelectorAll(`[data-rgb="${i}"]`).forEach(e => e.remove());
+  if (!color) return;
+  const b = part(RGB[i]).bb;
+  svgEl("rect", {x:b[0]+.6, y:b[1]+.6, width:b[2]-b[0]-1.2, height:b[3]-b[1]-1.2, rx:.6, fill:color, class:"rgbdot", "data-rgb":i});
+  svgEl("rect", {x:b[0]+1.2, y:b[1]+1.2, width:b[2]-b[0]-2.4, height:b[3]-b[1]-2.4, rx:.4, fill:color, "data-rgb":i});
+}
+/* Mirrors t_status_leds(): R, G, B, W for 1 s each, then one LED walking D4->D6 twice at 400 ms. */
+function rgbSequence(){
+  const seq = [["#ff3030","red"],["#30ff6a","green"],["#3a7bff","blue"],["#ffffff","white"]];
+  let t = 0;
+  seq.forEach(([c, n]) => { P.timers.push(setTimeout(() => { [0,1,2].forEach(i => rgbSet(i, c)); pcbCaption(`<b>D4–D6</b> showing <b>${n}</b>. Check the board matches.`); }, t)); t += 1000; });
+  for (let rep = 0; rep < 2; rep++) for (let i = 0; i < 3; i++) {
+    P.timers.push(setTimeout(() => { [0,1,2].forEach(k => rgbSet(k, k === i ? "#30e0e0" : null)); pcbCaption(`Walking: <b>${RGB[i]}</b> on`); }, t)); t += 400;
+  }
+  P.timers.push(setTimeout(() => [0,1,2].forEach(i => rgbSet(i, null)), t));
+}
+function loopbackWires(){
+  const j3 = part("J3").pads, j4 = part("J4").pads;
+  for (let n = 1; n <= 5; n++) {
+    const a = j3[String(n)], b = j4[String(11 - n)];
+    if (!a || !b) continue;
+    const mx = Math.max(a[0], b[0]) + 1.2;
+    svgEl("path", {d:`M${a[0]} ${a[1]} C${mx} ${a[1]+8} ${mx} ${b[1]-8} ${b[0]} ${b[1]}`, class:"wire", "data-wire":n});
+  }
+  const j = part("J3").bb;
+  annotate((j[0]+j[2])/2, (PCB.board[1]+PCB.board[3])/2 + 1, "loopback J3.n → J4.(11−n)");
+}
+function annotate(x, y, text, key){
+  if (key) P.svg.querySelectorAll(`[data-anno="${key}"]`).forEach(e => e.remove());
+  const w = text.length * 1.35 + 2;
+  svgEl("rect", {x:x - w/2, y:y - 2.4, width:w, height:3.4, rx:.6, class:"anno-bg", "data-anno":key || ""});
+  svgEl("text", {x, y, class:"anno", "data-anno":key || ""}).textContent = text;
+}
+function tsopLevels(c, quiet){
+  P.svg.querySelectorAll("[data-tsop]").forEach(e => e.remove());
+  const max = Math.max(20, ...c);
+  TSOPS.forEach((r, i) => {
+    const b = part(r).bb, h = Math.min(7, c[i] / max * 7);
+    svgEl("rect", {x:b[2] + .6, y:b[3] - h, width:1.4, height:h, class:"tsopbar", "data-tsop":i, style: quiet ? "fill:var(--hl)" : ""});
+    const e = fpEl(r);
+    if (!quiet) { e.classList.toggle("pass", c[i] >= 10); }
+  });
+}
+function beamSweep(){
+  /* Mirrors t_pair_matrix(): dark slot, then nodes 1..5, ~390 ms each (40 ms settle + 350 ms window). */
+  let t = 0;
+  P.timers.push(setTimeout(() => pcbCaption("Matrix: <b>dark</b> slot, all LEDs off"), t)); t += 390;
+  IR_LEDS.forEach((r, i) => {
+    P.timers.push(setTimeout(() => { irOff(); irOn(r); pcbCaption(`Matrix: node ${i+1} firing, <b>${r}</b>`); }, t)); t += 390;
+  });
+  P.timers.push(setTimeout(() => irOff(), t));
+}
+
+function pcbEvent(ev){
+  if (!hasPCB()) return;
+  switch (ev.t) {
+  case "hello": case "reset":
+    pcbClearAll(); pcbCaption("Ready. Highlighted parts follow the running test."); break;
+  case "start": {
+    pcbOverlayClear(); pcbFocus([]);
+    P.svg.querySelectorAll("g.fp.scope").forEach(g => g.classList.remove("scope"));
+    const refs = TEST_PARTS[ev.id] || [];
+    pcbClass(refs, "pass", false); pcbClass(refs, "fail", false); pcbClass(refs, "scope", true);
+    P.partsInTest = {};
+    pcbCaption(`<b>Test ${esc(ev.id)}</b> · ${esc(testName(ev.id))}`);
+    if (ev.id === "5") rgbSequence();
+    if (ev.id === "9") loopbackWires();
+    if (ev.id === "1" || ev.id === "3") pcbFocus(["U3"]);
+    break; }
+  case "ask": case "wait": {
+    const refs = refsIn(ev.q);
+    pcbFocus(refs);
+    if (S.cur === "8") { irOff(); refs.filter(r => IR_LEDS.includes(r)).slice(0, 1).forEach(irOn); }
+    if (refs.length) pcbCaption(`<b>${refs.join(", ")}</b> · ${esc(ev.q)}`);
+    else if (S.cur) pcbCaption(`<b>Test ${esc(S.cur)}</b> · ${esc(ev.q)}`);
+    break; }
+  case "rx": tsopLevels(ev.c, ev.tag === "quiet"); pcbCaption(ev.tag === "quiet" ? "TSOPs U6–U10: quiet check, no IR source" : `TSOPs U6–U10: remote sweep ${esc(ev.tag.trim())}. Bars show pulses counted.`); break;
+  case "matrix": {
+    irOff();
+    ev.rows.slice(1).forEach((row, i) => { const ok = row[i] >= 90; const e = fpEl(IR_LEDS[i]); if (e) { e.classList.toggle("pass", ok); e.classList.toggle("fail", !ok); } });
+    break; }
+  case "result": {
+    pcbOverlayClear(); pcbFocus([]);
+    const refs = TEST_PARTS[ev.id] || [];
+    for (const r of refs) {
+      const e = fpEl(r); if (!e) continue;
+      e.classList.remove("scope");
+      // Per-part answers (test 8: one per LED) decide those parts; the rest of that test stays neutral.
+      const perPart = Object.keys(P.partsInTest).length > 0;
+      const res = P.partsInTest[r] || (perPart ? "" : ev.res);
+      e.classList.toggle("pass", res === "PASS");
+      e.classList.toggle("fail", res === "FAIL");
+    }
+    pcbCaption(`<b>Test ${esc(ev.id)}: ${esc(ev.res)}</b> ${esc(ev.note || "")}`);
+    break; }
+  }
+}
+
+function pcbAnswer(ask, v){
+  if (!hasPCB() || !ask) return;
+  const refs = refsIn(ask.q || "");
+  if (ask.k === "yn" && (v === "y" || v === "n")) {
+    for (const r of refs) { P.partsInTest[r] = v === "y" ? "PASS" : "FAIL"; const e = fpEl(r); if (e) { e.classList.remove("focus"); e.classList.toggle("pass", v === "y"); e.classList.toggle("fail", v === "n"); } }
+    if (S.cur === "8") irOff();
+  }
+  if (ask.k === "num" && refs.length) {
+    const b = part(refs[0]).bb;
+    annotate((b[0] + b[2]) / 2, b[1] - 1.2, `${v} V`, "num-" + refs[0]);
+    P.svg.querySelectorAll(`[data-anno="num-${refs[0]}"]`).forEach(e => e.classList.add("keep"));
+  }
+  if (ask.k === "yn" && v === "r" && S.cur === "5") { pcbOverlayClear(); rgbSequence(); }
+  if (ask.k === "enter" && v !== "s" && S.cur === "10") beamSweep();
+}
+
+/* ============================================================ demo board (?demo) */
+/* A simulated board speaking the same JSON protocol, for operator training and page testing. */
+function demoBoard(){
+  const out = l => setTimeout(() => onLine(l), 0);
+  const ev = o => out(JSON.stringify(o));
+  const lg = m => ev({t:"log", m});
+  const tests = [
+    ["1","ESP32-S3 module (chip, flash, MAC)",0],["2","Power rails (operator measures TPs)",1],["3","GPIO shorts / stuck pins",0],
+    ["4","TX gate pull-downs R10..R22",0],["5","Status LEDs D4..D6 (WS2812B)",1],["6","Buttons SW4 (ACK) and SW2 (BOOT)",1],
+    ["7","CAN U5 SN65HVD230 (self-reception)",1],["8","IR LEDs D7..D11 (phone camera)",1],["9","TSOPs U6..U10 via loopback harness + remote",1],
+    ["10","Beam matrix with a second board (optional)",1]];
+  let pending = null;
+  const ask = (k, q, r) => new Promise(res => { pending = res; ev({t:"ask", k, q, r: r ? 1 : 0}); });
+  const res = {};
+  const bodies = {
+    "1": async () => { lg("  Chip    : ESP32-S3 rev 0, 2 cores, 240 MHz"); lg("  Flash   : 8 MB physical"); return ["PASS","D4E2F0 8MB"]; },
+    "2": async () => { let r = "PASS"; for (const [q, lo, hi] of [["TP15 VIN  [V]",20,28],["TP16 +5V  [V]",4.85,5.25],["TP17 +3V3 [V]",3.2,3.4]]) { const a = await ask("num", q); if (a === "s") { r = r === "PASS" ? "SKIP" : r; continue; } const v = parseFloat(a); lg(`    ${v.toFixed(2)} V  (limit ${lo} .. ${hi})  ${v >= lo && v <= hi ? "ok" : "OUT OF RANGE"}`); if (!(v >= lo && v <= hi)) r = "FAIL"; } const d = await ask("yn", "Is power LED D2 on?"); return [d === "n" ? "FAIL" : r, "demo"]; },
+    "3": async () => { await sleep(600); lg("  15 pins x 2 levels checked, 0 fault(s)"); return ["PASS","0 fault(s)"]; },
+    "4": async () => { for (let i = 1; i <= 5; i++) { await sleep(120); lg(`  TX_${i} IO${8+i}: discharges, pull-down present`); } return ["PASS","ok"]; },
+    "5": async () => { await sleep(800); const a = await ask("yn", "Did all 3 LEDs show red, green, blue, white, and then walk in order?", true); return [a === "y" ? "PASS" : a === "n" ? "FAIL" : "SKIP", ""]; },
+    "6": async () => { for (const b of ["SW4 (user / ACK, IO14)", "SW2 (BOOT, IO0)"]) { ev({t:"wait", q:"Press and release " + b, s:15}); const a = await new Promise(r => { pending = r; setTimeout(() => { if (pending === r) { pending = null; r("press"); } }, 2500); }); if (a === "s") return ["SKIP",""]; lg("    pressed"); lg("    released after 180 ms"); } return ["PASS",""]; },
+    "7": async () => { lg("  CAN_RX (U5 R) idle level: HIGH (recessive, ok)"); const a = await ask("enter", "Set SW3 ON (120R termination). Leave J3..J6 CAN pins open, or on a terminated bus."); if (a === "s") return ["SKIP",""]; await sleep(500); lg("  Self-reception: 20/20 frames echoed, TEC 0 REC 0, bus errors 0, state 1"); await ask("yn", "Is another CAN node (USB-CAN adapter at 500 kbit/s, or a second board) on J5/J6/J3/J4? y = test it"); return ["PASS","echo 20/20"]; },
+    "8": async () => { let bad = 0; for (let i = 0; i < 5; i++) { lg(`  Node ${i+1}: D${7+i} firing (IO${9+i})`); const a = await ask("yn", `Is D${7+i} glowing (and only D${7+i})?`, true); if (a === "n") bad++; } return [bad ? "FAIL" : "PASS", bad ? bad + " dark" : "all lit"]; },
+    "9": async () => { const a = await ask("enter", "Loopback fitted, 24 V or USB on, no IR remote pointing at the board"); if (a === "s") return ["SKIP",""]; await sleep(1200); ev({t:"rx", tag:"quiet", c:[0,0,1,0,0]}); const c = [0,0,0,0,0]; for (let s = 1; s <= 10; s++) { await sleep(500); for (let i = 0; i < 5; i++) c[i] += Math.max(0, Math.round((8 - Math.abs(s - 2 * i - 1) * 3) + Math.random() * 3)); ev({t:"rx", tag:`${s}s`, c:[...c]}); } return [c.every(v => v >= 10) ? "PASS" : "FAIL", "all respond"]; },
+    "10": async () => { const a = await ask("enter", "Board B in place and wired"); if (a === "s") return ["SKIP",""]; await sleep(1500); ev({t:"matrix", rows:[[0,0,1,0,0],[99,31,2,0,0],[28,98,30,1,0],[1,26,99,33,2],[0,2,30,100,27],[0,0,1,29,98]]}); return ["PASS",""]; },
+  };
+  async function run(id){ ev({t:"start", id}); const [r, note] = await bodies[id](); res[id] = r; ev({t:"result", id, res:r, note}); }
+  async function summary(){ const vals = Object.values(res); const b = vals.includes("FAIL") ? "FAIL" : vals.includes("WARN") ? "WARN" : "PASS"; ev({t:"summary", board:b, csv:"CSV,DEMO"}); }
+  return {
+    write: async line => {
+      if (pending) { const p = pending; pending = null; p(line); return; }
+      if (line === "@json") ev({t:"hello", fw:"selftest-1.1 (demo)", board:"PTL-RAIL rev A", mac:"DE:MO:00:D4:E2:F0", tests:tests.map(([id,name,op]) => ({id,name,op}))});
+      else if (line === "@reset") { for (const k in res) delete res[k]; ev({t:"reset"}); }
+      else if (line === "a") { for (const [id] of tests) await run(id); await summary(); }
+      else if (line === "s") await summary();
+      else if (bodies[line]) await run(line);
+    },
+    close: async () => {},
+  };
+}
+async function demoConnect(flash){
+  await disconnect();
+  $("summary").hidden = true;
+  if (flash) {
+    const prog = $("flashProg"), bar = prog.firstElementChild; prog.hidden = false;
+    setConn("Flashing", "busy"); showBusy("Flashing", "Writing the self-test firmware (simulated)."); setButtons(true);
+    for (let p = 0; p <= 100; p += 5) { bar.style.width = p + "%"; await sleep(60); }
+    $("flashMsg").textContent = "Flashed (simulated).";
+  }
+  S.io = demoBoard(); setConn("Connected", "on"); setButtons(); await handshake();
+}
+
+/* ============================================================ wiring */
+$("btnFlash").onclick = flashAndConnect;
+$("btnConnect").onclick = connectOnly;
+$("btnNext").onclick = async () => { await disconnect(); clearLive(); showIdle("Waiting", "Plug in the next board and press Connect & flash."); $("label").value = ""; };
+$("btnRunAll").onclick = runAll;
+$("btnFinish").onclick = finish;
+$("btnClearLog").onclick = () => $("log").innerHTML = "";
+$("btnCsv").onclick = downloadCsv;
+$("btnClearHist").onclick = () => { if (confirm("Clear the stored results in this browser? Download the CSV first.")) { lsSet("ptlrail.history", []); renderHistory(); } };
+$("useCustom").onchange = e => { $("fwFile").hidden = !e.target.checked; };
+$("operator").value = lsGet("ptlrail.operator", "");
+$("operator").oninput = e => lsSet("ptlrail.operator", e.target.value);
+if (!("serial" in navigator) && !DEMO) { $("noSerial").hidden = false; $("btnFlash").disabled = $("btnConnect").disabled = true; }
+if (DEMO) $("demoTag").hidden = false;
+if ("serial" in navigator) navigator.serial.addEventListener("disconnect", e => { if (S.port && e.target === S.port && S.io) { S.io = null; lost(); } });
+if (typeof FIRMWARE !== "undefined") $("flashMsg").textContent = `Built-in firmware: ${FIRMWARE.version} (${FIRMWARE.built})`;
+pcbInit();
+renderHistory();
+</script>
+</body>
+</html>
