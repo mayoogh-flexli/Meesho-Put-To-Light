@@ -21,7 +21,7 @@
 #include "esp_cpu.h"
 #include "soc/gpio_reg.h"
 
-#define PTL_DEBUG 0                       // 1: print each parcel event on the USB console
+#define PTL_DEBUG 1                       // 1: print each parcel event and a per-beam status line every 1 s on the USB console
 
 // ---------------- tuning ----------------
 constexpr uint32_t kMinLowUs = 120;       // valid TSOP pulse width (350 us burst +/- TSOP spread)
@@ -51,6 +51,9 @@ Beam beams[kBeams];
 uint32_t prevIn = kAll, blocked = kAll, fault = 0, armed = 0;
 bool evOn = false;
 uint32_t tEvStart, tEvActive, tEvEnd, evCount = 0, evMask = 0;
+#if PTL_DEBUG
+uint32_t dbgGood[kBeams], dbgBad[kBeams], dbgBadW[kBeams];   // per-second counters for the status line
+#endif
 
 // ---------------- WS2812 (D4..D6) ----------------
 void writeIndicators(uint8_t r, uint8_t g, uint8_t b) {
@@ -83,11 +86,17 @@ static inline void onEdge(int i, uint32_t now, bool high) {
   const uint32_t w = now - b.tFall;
   if (w >= T(kMinLowUs) && w <= T(kMaxLowUs)) {
     b.tGood = now;
+#if PTL_DEBUG
+    dbgGood[i]++;
+#endif
     if ((blocked >> i) & 1) {
       if (++b.run >= kRestorePulses) beamClear(i);
     }
   } else {
     b.run = 0;
+#if PTL_DEBUG
+    dbgBad[i]++; dbgBadW[i] = w / TPU;
+#endif
   }
 }
 
@@ -167,4 +176,25 @@ void loop() {
       else writeIndicators(0, 0, 40);
     }
   }
+
+#if PTL_DEBUG
+  // Status line every 1 s, one field per beam (TSOP_OUT_1..5 = IO4..IO8):
+  //   state  C = clear, B = blocked, F = fault, '-' = never seen light since boot
+  //   good   valid pulses in the last second (about 1000 with PTL_Through_TX_RMT)
+  //   bad    pulses outside 120..600 us, with the last bad width in us
+  //   pin    raw level now (1 = idle high, 0 = TSOP output low)
+  static uint32_t tDbg = 0;
+  if (now - tDbg > T(1000000)) {
+    tDbg = now;
+    Serial.print("beam:");
+    for (int i = 0; i < kBeams; ++i) {
+      const uint32_t bit = 1u << i;
+      const char st = !(armed & bit) ? '-' : (fault & bit) ? 'F' : (blocked & bit) ? 'B' : 'C';
+      Serial.printf("  %d:%c good=%-4lu bad=%-3lu(%luus) pin=%lu", i + 1, st, (unsigned long)dbgGood[i],
+                    (unsigned long)dbgBad[i], (unsigned long)dbgBadW[i], (unsigned long)((in >> i) & 1));
+      dbgGood[i] = dbgBad[i] = 0;
+    }
+    Serial.println();
+  }
+#endif
 }
