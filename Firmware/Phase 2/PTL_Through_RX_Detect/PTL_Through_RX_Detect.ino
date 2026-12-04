@@ -23,6 +23,10 @@
 
 #define PTL_DEBUG 1                       // 1: print each parcel event and a per-beam status line every 1 s on the USB console
 
+#if PTL_DEBUG && !ARDUINO_USB_CDC_ON_BOOT
+#error "Rev A has no UART0 wired: set Tools > USB CDC On Boot > Enabled (or set PTL_DEBUG 0)"
+#endif
+
 // ---------------- tuning ----------------
 constexpr uint32_t kMinLowUs = 120;       // valid TSOP pulse width (350 us burst +/- TSOP spread)
 constexpr uint32_t kMaxLowUs = 600;
